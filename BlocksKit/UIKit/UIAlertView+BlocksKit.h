@@ -45,11 +45,11 @@
  @param message The message content of the alert.
  @param cancelButtonTitle The title of the cancel button. If both cancelButtonTitle and otherButtonTitles are empty or nil, defaults to a 
  @param otherButtonTitles Titles of additional buttons to add to the receiver.
- @param block A block of code to be fired on the dismissal of the alert view.
- 
- @return The UIAlertView.
+ @param block A block of code to be fired on the dismissal of the alert view. The alert is shown with a
+ UIAlertController, because UIAlertView is not available in apps that use the scene life cycle. The first parameter
+ of the block is therefore always nil.
  */
-+ (instancetype)bk_showAlertViewWithTitle:(NSString *)title message:(NSString *)message cancelButtonTitle:(NSString *)cancelButtonTitle otherButtonTitles:(NSArray *)otherButtonTitles handler:(void (^)(UIAlertView *alertView, NSInteger buttonIndex))block BK_ALERT_CONTROLLER_DEPRECATED(2_0);
++ (void)bk_showAlertViewWithTitle:(NSString *)title message:(NSString *)message cancelButtonTitle:(NSString *)cancelButtonTitle otherButtonTitles:(NSArray *)otherButtonTitles handler:(void (^)(UIAlertView *alertView, NSInteger buttonIndex))block BK_ALERT_CONTROLLER_DEPRECATED(2_0);
 
 /** Creates and returns a new alert view with only a title and cancel button.
 

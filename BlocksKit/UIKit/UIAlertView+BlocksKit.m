@@ -11,6 +11,120 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
+#pragma mark Presenter
+
+/** The root view controller of the alert's window. Follows the app's window, so that showing an alert changes neither
+ the orientation nor the status bar. */
+@interface BKAlertRootViewController : UIViewController
+
+@property (nonatomic, weak) UIViewController *appViewController;
+
+@end
+
+@implementation BKAlertRootViewController
+
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations
+{
+	return self.appViewController ? self.appViewController.supportedInterfaceOrientations : [super supportedInterfaceOrientations];
+}
+
+- (BOOL)prefersStatusBarHidden
+{
+	return self.view.window.windowScene.statusBarManager.statusBarHidden;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle
+{
+	return self.view.window.windowScene.statusBarManager.statusBarStyle;
+}
+
+@end
+
+
+/** Shows an alert controller in a window of its own. Like a UIAlertView, the alert does not depend on which view
+ controllers are currently presented or being dismissed. If the app has no active scene yet, the alert appears as soon
+ as there is one. */
+@interface BKAlertPresenter : NSObject
+
+@end
+
+@implementation BKAlertPresenter
+{
+	UIAlertController *_alertController;
+	UIWindow *_window;
+	__weak UIWindow *_previousKeyWindow;
+	id _observer;
+}
+
+- (instancetype)initWithAlertController:(UIAlertController *)alertController
+{
+	if ((self = [super init])) {
+		_alertController = alertController;
+	}
+	return self;
+}
+
+- (void)addButtonWithTitle:(NSString *)title style:(UIAlertActionStyle)style index:(NSInteger)index handler:(void (^)(UIAlertView *alertView, NSInteger buttonIndex))block
+{
+	// The action keeps the presenter alive until the alert was dismissed
+	[_alertController addAction:[UIAlertAction actionWithTitle:title style:style handler:^(UIAlertAction *action) {
+		[self close];
+		if (block) block(nil, index);
+	}]];
+}
+
+- (UIWindowScene *)activeScene
+{
+	for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+		if ([scene isKindOfClass:[UIWindowScene class]] && scene.activationState == UISceneActivationStateForegroundActive) {
+			return (UIWindowScene *)scene;
+		}
+	}
+	return nil;
+}
+
+- (void)show
+{
+	UIWindowScene *scene = [self activeScene];
+	if (scene) {
+		[self showInScene:scene];
+		return;
+	}
+	_observer = [[NSNotificationCenter defaultCenter] addObserverForName:UISceneDidActivateNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *notification) {
+		if (![notification.object isKindOfClass:[UIWindowScene class]] || !self->_observer) return;
+		[[NSNotificationCenter defaultCenter] removeObserver:self->_observer];
+		self->_observer = nil;
+		[self showInScene:notification.object];
+	}];
+}
+
+- (void)showInScene:(UIWindowScene *)scene
+{
+	for (UIWindow *window in scene.windows) {
+		if (window.isKeyWindow) _previousKeyWindow = window;
+	}
+	BKAlertRootViewController *rootViewController = [[BKAlertRootViewController alloc] init];
+	rootViewController.appViewController = _previousKeyWindow.rootViewController;
+
+	_window = [[UIWindow alloc] initWithWindowScene:scene];
+	_window.windowLevel = UIWindowLevelAlert;
+	_window.backgroundColor = [UIColor clearColor];
+	_window.rootViewController = rootViewController;
+	[_window makeKeyAndVisible];
+	[rootViewController presentViewController:_alertController animated:YES completion:nil];
+}
+
+- (void)close
+{
+	_window.hidden = YES;
+	_window.rootViewController = nil;
+	_window = nil;
+	_alertController = nil;
+	[_previousKeyWindow makeKeyWindow];
+}
+
+@end
+
 #pragma mark Delegate
 
 @interface A2DynamicUIAlertViewDelegate : A2DynamicDelegate <UIAlertViewDelegate>
@@ -130,26 +244,26 @@
 
 #pragma mark Convenience
 
-+ (instancetype)bk_showAlertViewWithTitle:(NSString *)title message:(NSString *)message cancelButtonTitle:(NSString *)cancelButtonTitle otherButtonTitles:(NSArray *)otherButtonTitles handler:(void (^)(UIAlertView *alertView, NSInteger buttonIndex))block
++ (void)bk_showAlertViewWithTitle:(NSString *)title message:(NSString *)message cancelButtonTitle:(NSString *)cancelButtonTitle otherButtonTitles:(NSArray *)otherButtonTitles handler:(void (^)(UIAlertView *alertView, NSInteger buttonIndex))block
 {
 	// If no buttons were specified, cancel button becomes "Dismiss"
 	if (!cancelButtonTitle.length && !otherButtonTitles.count)
 		cancelButtonTitle = NSLocalizedString(@"Dismiss", nil);
 	
-	UIAlertView *alertView = [[[self class] alloc] initWithTitle:title message:message delegate:self.bk_dynamicDelegate cancelButtonTitle:cancelButtonTitle otherButtonTitles:nil];
+	// UIAlertView is not available in apps that use the scene life cycle, so a UIAlertController is shown instead.
+	UIAlertController *alertController = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+	BKAlertPresenter *presenter = [[BKAlertPresenter alloc] initWithAlertController:alertController];
+	NSInteger buttonIndex = 0;
 
-	// Set other buttons
-	[otherButtonTitles enumerateObjectsUsingBlock:^(NSString *button, NSUInteger idx, BOOL *stop) {
-		[alertView addButtonWithTitle:button];
-	}];
+	// As in UIAlertView, the cancel button, if there is one, has index 0
+	if (cancelButtonTitle.length) {
+		[presenter addButtonWithTitle:cancelButtonTitle style:UIAlertActionStyleCancel index:buttonIndex++ handler:block];
+	}
+	for (NSString *button in otherButtonTitles) {
+		[presenter addButtonWithTitle:button style:UIAlertActionStyleDefault index:buttonIndex++ handler:block];
+	}
 
-	// Set `didDismissBlock`
-	if (block) alertView.bk_didDismissBlock = block;
-	
-	// Show alert view
-	[alertView show];
-	
-	return alertView;
+	[presenter show];
 }
 
 #pragma mark Initializers
