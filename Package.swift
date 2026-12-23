@@ -13,7 +13,11 @@ let package = Package(
             name: "BlocksKit",
             path: "BlocksKit",
             publicHeadersPath: "include",
-            cSettings: [.headerSearchPath("include/BlocksKit")]
+            cSettings: [
+                .headerSearchPath("include/BlocksKit"),
+                // A failed assertion must not crash a released app
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))
+            ]
         )
     ]
 )

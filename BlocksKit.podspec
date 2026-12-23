@@ -1,12 +1,12 @@
 Pod::Spec.new do |s|
   s.name                  = 'BlocksKit'
-  s.version               = '2.2.7'
+  s.version               = '2.2.8'
   s.license               = 'MIT'
   s.summary               = 'The Objective-C block utilities you always wish you had.'
   s.homepage              = 'https://zwaldowski.github.io/BlocksKit'
   s.author                = { 'Zachary Waldowski' => 'zach@waldowski.me',
                               'Alexsander Akers'  => 'a2@pnd.mn' }
-  s.source                = { :git => "https://github.com/johannesd/BlocksKit.git", :tag => "2.2.7" }
+  s.source                = { :git => "https://github.com/johannesd/BlocksKit.git", :tag => "2.2.8" }
   s.requires_arc          = true
   s.osx.deployment_target = '10.8'
   s.ios.deployment_target = '6.0'
